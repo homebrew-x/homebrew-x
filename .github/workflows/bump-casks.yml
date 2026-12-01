@@ -84,12 +84,15 @@ jobs:
         if: steps.livecheck.outputs.has_updates == 'true'
         working-directory: ${{ steps.tap.outputs.path }}
         run: |
+          # shellcheck shell=bash
           set -euo pipefail
+
+          tap_name="${GITHUB_REPOSITORY%%/*}/${GITHUB_REPOSITORY#*/homebrew-}"
 
           jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json" |
             while IFS=$'\t' read -r cask latest; do
               [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
-              if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "Casks/$cask.rb"; then
+              if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "$tap_name/$cask"; then
                 echo "Bumped ${cask} to ${latest}"
               else
                 echo "::warning::Failed to bump ${cask}"
