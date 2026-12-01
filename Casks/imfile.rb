@@ -1,11 +1,11 @@
 cask 'imfile' do
   arch arm: '-arm64'
 
-  version '2.3.4'
+  version '2.3.5'
   sha256 arm:
-           '7d3259be8a22887915b495c58adb48287cfb3b07dfc5e607339fcd29715dbec5',
+           'e74ab2f41b1cbbc313b73b2f6cfb0ccb0f565ed4d9c7a824c925ea9c7b6e1ed6',
          intel:
-           'ff3731599e4f70387852d548f7192daa708ca3789f82e0bfa8d33a6c846e355e'
+           'eb5c5bc4a20ffe90f3a51e8ba6f32307569f99dfd5d0b7244cf67b8f232fc20b'
 
   url "https://github.com/imfile-io/imfile-desktop/releases/download/v#{version}/imFile-#{version}#{arch}.dmg"
   name 'imFile'

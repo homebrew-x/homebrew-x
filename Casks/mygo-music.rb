@@ -1,15 +1,15 @@
 cask 'mygo-music' do
   arch arm: 'arm64', intel: 'amd64'
 
-  version '0.1.25'
+  version '0.1.26'
   sha256 arm:
-           '589373d58a6b2a9c2dcdcb2ca7ecfc0b5ca43d029174e73240eed491e94a211d',
+           '477391ea53a2cda47dfa9428f8a1bc50c0cf3e91598b05b31a09ddc28420967d',
          intel:
-           '3e52759de81d4890e30be2c13593dcde15a678d891b98761a833341706b4febd',
+           '201debff855a249b56af0b72b79793916ada60f68dc23535cce0b4fdf4e65216',
          arm64_linux:
-           'd676b54ffc8aa2bdd44de41d60f47998eed53f338dff2c49fec85ea5d0a08573',
+           'd54d161036843c181c67762da99d092383a2b79500e18005a9eed922e8304aff',
          x86_64_linux:
-           'b4688195ab31084ad306f036836de6e574c4ff33e567fd264c35f7841d64742b'
+           '8b2ec3fd4ef184ff6fb7f4614dd48f19071aa7b8f75392ca883f3b4292a5da40'
 
   on_macos do
     url "https://github.com/egoist/mygo-music/releases/download/v#{version}/mygo-music-#{version}-#{arch}.dmg"

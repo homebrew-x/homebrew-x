@@ -1,6 +1,6 @@
 cask 'ryujinx' do
-  version '1.3.3'
-  sha256 'e4818bb84c98e0d3120691821e90772099e46101273d3f145ffdb10eee2c0dbb'
+  version '1.4.0'
+  sha256 '93d324e89101a29c00b499e53798c6d0732e416e08aeaf76b5ca484497864e94'
 
   url "https://git.ryujinx.app/projects/Ryubing/releases/download/#{version}/ryujinx-#{version}-macos_universal.app.tar.gz"
   name 'Ryujinx'
