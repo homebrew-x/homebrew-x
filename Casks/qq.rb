@@ -1,5 +1,9 @@
 require_relative '../shared/qq_url_sign_download_strategy.rb'
 
+# Both livechecks read `pcConfig.json` through the `im.qq.com` proxy because
+# the CDN URL serves a stale config on some networks, whose download URL does
+# not exist anymore.
+
 cask 'qq' do
   arch arm: 'arm64', intel: 'x86_64'
 
@@ -10,7 +14,7 @@ cask 'qq' do
     url "https://qqdl.gtimg.cn/qqfile/QQNTV2/#{version.csv.second}/release/#{version.csv.third}/QQ_#{version.csv.first}.dmg",
         using: QQUrlSignDownloadStrategy
     livecheck do
-      url 'https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json'
+      url 'https://im.qq.com/proxy/domain/cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json'
       regex(
         %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ[._-]v?(\d+(?:[._]\d+)+)\.dmg}i,
       )
@@ -55,7 +59,7 @@ cask 'qq' do
     url "https://qqdl.gtimg.cn/qqfile/QQNTV2/#{version.csv.fourth}/release/#{version.csv.fifth}/QQ_#{version.csv.first}_#{version.csv.second}_#{arch}_#{version.csv.third}.AppImage",
         using: QQUrlSignDownloadStrategy
     livecheck do
-      url 'https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json'
+      url 'https://im.qq.com/proxy/domain/cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json'
       regex(
         %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ_(\d+(?:\.\d+)+)_(\d+)_x86_64_(\d+)\.AppImage}i,
       )
