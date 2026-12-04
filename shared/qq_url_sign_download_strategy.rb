@@ -1,7 +1,5 @@
 require 'download_strategy'
 require 'json'
-require 'net/http'
-require 'uri'
 
 # Tencent serves QQ's downloads from a CDN bucket that rejects unsigned
 # requests. The download page asks this tRPC endpoint for a `sign` and `t`
@@ -31,20 +29,37 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
   end
 
   private def _signed_url(url, timeout: nil)
-    response = _sign(url, timeout: timeout)
+    ohai "Fetching signed URL for #{url}"
 
-    signed_url = _parse_signed_url(response)
+    # Curl, rather than `Net::HTTP`, so that the request honours the proxy,
+    # certificate and retry settings Homebrew applies to downloads, including an
+    # `all_proxy` SOCKS proxy that `Net::HTTP` ignores.
+    sign_args = [
+      '--fail',
+      '--silent',
+      '--show-error',
+      '--get',
+      '--data-urlencode',
+      "url=#{url}",
+      '--header',
+      "x-oidb: #{OIDB_HEADER}",
+    ]
+    result = curl_output(*sign_args, SIGN_URL, timeout: timeout)
+
+    unless result.success?
+      details = "signing request failed: #{result.stderr.to_s[0, 200]}"
+      raise CurlDownloadStrategyError.new(url, details)
+    end
+
+    signed_url = _parse_signed_url(result.stdout)
     return signed_url if signed_url
 
-    details =
-      "unexpected signing response #{response.code}: #{response.body.to_s[0, 200]}"
+    details = "unexpected signing response: #{result.stdout.to_s[0, 200]}"
     raise CurlDownloadStrategyError.new(url, details)
   end
 
-  private def _parse_signed_url(response)
-    return unless response.is_a?(Net::HTTPSuccess)
-
-    parsed = JSON.parse(response.body)
+  private def _parse_signed_url(body)
+    parsed = JSON.parse(body)
     return unless parsed.is_a?(Hash)
 
     data = parsed['data']
@@ -54,23 +69,5 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
     signed_url if signed_url.is_a?(String) && !signed_url.empty?
   rescue JSON::ParserError
     nil
-  end
-
-  private def _sign(url, timeout: nil)
-    uri = URI(SIGN_URL)
-    uri.query = URI.encode_www_form(url: url)
-
-    request = Net::HTTP::Get.new(uri)
-    request['x-oidb'] = OIDB_HEADER
-
-    ohai "Fetching signed URL for #{url}"
-
-    http_options = { use_ssl: true }
-    http_options[:open_timeout] = timeout if timeout
-    http_options[:read_timeout] = timeout if timeout
-
-    Net::HTTP.start(uri.host, uri.port, **http_options) do |http|
-      http.request(request)
-    end
   end
 end
