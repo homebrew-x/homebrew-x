@@ -25,6 +25,9 @@ jobs:
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      # Pull requests and dispatches from other branches verify the workflow
+      # without committing or pushing.
+      DRY_RUN: ${{ github.event_name == 'pull_request' || github.ref_name != github.event.repository.default_branch }}
     steps:
       # `actions/setup-node` can only resolve its yarn cache from a lockfile in
       # the workspace, so check out the repository even though the bump runs
@@ -37,29 +40,7 @@ jobs:
         run: |
           brew tap ${{ github.repository }}
           brew trust --tap "${{ github.repository }}"
-
-          tap_path="$(brew --repository "${{ github.repository }}")"
-
-          # One exact, case-sensitive check on the fully qualified ref decides
-          # both which revision is checked and whether the run may publish: a
-          # pull request, a tag, or a dispatch from any branch other than the
-          # default one (including a branch name that differs only by case)
-          # only verifies the workflow.
-          dry_run=true
-          if [ "${GITHUB_REF}" = "refs/heads/${{ github.event.repository.default_branch }}" ]; then
-            dry_run=false
-          fi
-
-          if [ "${dry_run}" = "true" ]; then
-            # Pin the run's commit: the branch or pull request merge ref may have
-            # moved on since the run was created.
-            git -C "${tap_path}" fetch --depth=1 origin "${GITHUB_SHA}"
-            git -C "${tap_path}" checkout --detach FETCH_HEAD
-          fi
-
-          echo "path=${tap_path}" >> "$GITHUB_OUTPUT"
-          echo "dry_run=${dry_run}" >> "$GITHUB_OUTPUT"
-          echo "DRY_RUN=${dry_run}" >> "$GITHUB_ENV"
+          echo "path=$(brew --repository "${{ github.repository }}")" >> "$GITHUB_OUTPUT"
 
       - name: Check for out-of-date casks
         id: livecheck
@@ -77,32 +58,18 @@ jobs:
           fi
           echo "::endgroup::"
 
-          error_count=0
-          outdated_count=0
-          livecheck_errors=false
-          if [ "${livecheck_status}" -ne 0 ]; then
-            livecheck_errors=true
-          fi
-          if [ ! -s "$RUNNER_TEMP/livecheck.json" ] ||
-             ! error_count="$(jq '[.[] | select(.status == "error")] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null)" ||
-             ! outdated_count="$(jq '[.[] | select(.version.outdated)] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null)"; then
-            echo "::warning::could not read brew livecheck output"
-            error_count=0
-            outdated_count=0
-            livecheck_errors=true
-          elif [ "${error_count}" -gt 0 ]; then
-            livecheck_errors=true
-          fi
-          if [ "${livecheck_errors}" = "true" ] && [ "${DRY_RUN}" = "true" ]; then
+          error_count="$(jq '[.[] | select(.status == "error")] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
+          if [ "${DRY_RUN}" = "true" ] && { [ "$livecheck_status" -ne 0 ] || [ "$error_count" -gt 0 ]; }; then
             echo "::error::brew livecheck did not complete for every cask"
+            exit 1
           fi
 
+          outdated_count="$(jq '[.[] | select(.version.outdated)] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
           has_updates=false
-          if [ "${outdated_count}" -gt 0 ]; then
+          if [ "$outdated_count" -gt 0 ]; then
             has_updates=true
           fi
           echo "has_updates=${has_updates}" >> "$GITHUB_OUTPUT"
-          echo "livecheck_errors=${livecheck_errors}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js LTS
         if: steps.livecheck.outputs.has_updates == 'true'
@@ -127,13 +94,12 @@ jobs:
         run: gem install syntax_tree
 
       - name: Bump and commit out-of-date casks
-        if: steps.livecheck.outputs.has_updates == 'true' || steps.livecheck.outputs.livecheck_errors == 'true'
+        if: steps.livecheck.outputs.has_updates == 'true'
         working-directory: ${{ steps.tap.outputs.path }}
         env:
           # Only the default branch publishes, so verification runs never see
-          # this token; `dry_run` comes from the same check that picked the ref.
-          GH_TOKEN: ${{ steps.tap.outputs.dry_run != 'true' && secrets.GH_TOKEN || '' }}
-          LIVECHECK_ERRORS: ${{ steps.livecheck.outputs.livecheck_errors }}
+          # this token.
+          GH_TOKEN: ${{ env.DRY_RUN != 'true' && secrets.GH_TOKEN || '' }}
         run: |
           # shellcheck shell=bash
           set -euo pipefail
@@ -141,13 +107,6 @@ jobs:
           tap_name="${GITHUB_REPOSITORY%%/*}/${GITHUB_REPOSITORY#*/homebrew-}"
 
           failed=0
-          outdated_list="$RUNNER_TEMP/outdated.tsv"
-          if ! jq -r '.[] | select(.version.outdated) | [.cask, (.version.latest // "")] | @tsv' \
-              "$RUNNER_TEMP/livecheck.json" > "${outdated_list}"; then
-            echo "::warning::could not read the list of out-of-date casks"
-            failed=1
-            : > "${outdated_list}"
-          fi
           while IFS=$'\t' read -r cask latest; do
             [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
             if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "$tap_name/$cask"; then
@@ -156,31 +115,18 @@ jobs:
               echo "::warning::Failed to bump ${cask}"
               failed=1
             fi
-          done < "${outdated_list}"
+          done < <(jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json")
 
           git add -- Casks
           if [ "${DRY_RUN}" = "true" ]; then
-            if ! git diff --cached --quiet; then
-              git --no-pager diff --cached
-            fi
+            git --no-pager diff --cached
             echo "Dry run: not committing or pushing."
-            if [ "${failed}" = "1" ] || [ "${LIVECHECK_ERRORS}" = "true" ]; then
-              exit 1
-            fi
-            exit 0
+          elif ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit -m "chore(deps): update casks"
+            gh auth setup-git
+            git push origin HEAD
           fi
 
-          if git diff --cached --quiet; then
-            if [ "${failed}" = "1" ]; then
-              exit 1
-            fi
-            exit 0
-          fi
-
-          git --no-pager diff --cached --stat
-
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "chore(deps): update casks"
-          gh auth setup-git
-          git push origin HEAD
+          [ "${failed}" = 0 ] || exit 1
