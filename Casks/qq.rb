@@ -91,11 +91,6 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
   end
 end
 
-# `pcConfig.json` on the QQ CDN versions the macOS DMG and the Linux AppImage
-# independently, so `version` holds both, in this order:
-#   macOS version, macOS channel, macOS build hash,
-#   Linux version, Linux date, Linux build, Linux channel, Linux build hash
-
 cask 'qq' do
   arch arm: 'arm64', intel: 'x86_64'
 
