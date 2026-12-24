@@ -40,12 +40,13 @@ jobs:
 
           tap_path="$(brew --repository "${{ github.repository }}")"
 
-          # One exact, case-sensitive check decides both which revision is
-          # checked and whether the run may publish: a pull request, or a
-          # dispatch from any branch other than the default one (including a
-          # branch name that differs only by case), only verifies the workflow.
+          # One exact, case-sensitive check on the fully qualified ref decides
+          # both which revision is checked and whether the run may publish: a
+          # pull request, a tag, or a dispatch from any branch other than the
+          # default one (including a branch name that differs only by case)
+          # only verifies the workflow.
           dry_run=true
-          if [ "${GITHUB_REF_NAME}" = "${{ github.event.repository.default_branch }}" ]; then
+          if [ "${GITHUB_REF}" = "refs/heads/${{ github.event.repository.default_branch }}" ]; then
             dry_run=false
           fi
 
@@ -76,18 +77,28 @@ jobs:
           fi
           echo "::endgroup::"
 
-          error_count="$(jq '[.[] | select(.status == "error")] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
+          error_count=0
+          outdated_count=0
           livecheck_errors=false
-          if [ "${livecheck_status}" -ne 0 ] || [ "${error_count}" -gt 0 ]; then
+          if [ "${livecheck_status}" -ne 0 ]; then
             livecheck_errors=true
-            if [ "${DRY_RUN}" = "true" ]; then
-              echo "::error::brew livecheck did not complete for every cask"
-            fi
+          fi
+          if [ ! -s "$RUNNER_TEMP/livecheck.json" ] ||
+             ! error_count="$(jq '[.[] | select(.status == "error")] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null)" ||
+             ! outdated_count="$(jq '[.[] | select(.version.outdated)] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null)"; then
+            echo "::warning::could not read brew livecheck output"
+            error_count=0
+            outdated_count=0
+            livecheck_errors=true
+          elif [ "${error_count}" -gt 0 ]; then
+            livecheck_errors=true
+          fi
+          if [ "${livecheck_errors}" = "true" ] && [ "${DRY_RUN}" = "true" ]; then
+            echo "::error::brew livecheck did not complete for every cask"
           fi
 
-          outdated_count="$(jq '[.[] | select(.version.outdated)] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
           has_updates=false
-          if [ "$outdated_count" -gt 0 ]; then
+          if [ "${outdated_count}" -gt 0 ]; then
             has_updates=true
           fi
           echo "has_updates=${has_updates}" >> "$GITHUB_OUTPUT"
@@ -130,6 +141,13 @@ jobs:
           tap_name="${GITHUB_REPOSITORY%%/*}/${GITHUB_REPOSITORY#*/homebrew-}"
 
           failed=0
+          outdated_list="$RUNNER_TEMP/outdated.tsv"
+          if ! jq -r '.[] | select(.version.outdated) | [.cask, (.version.latest // "")] | @tsv' \
+              "$RUNNER_TEMP/livecheck.json" > "${outdated_list}"; then
+            echo "::warning::could not read the list of out-of-date casks"
+            failed=1
+            : > "${outdated_list}"
+          fi
           while IFS=$'\t' read -r cask latest; do
             [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
             if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "$tap_name/$cask"; then
@@ -138,7 +156,7 @@ jobs:
               echo "::warning::Failed to bump ${cask}"
               failed=1
             fi
-          done < <(jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json")
+          done < "${outdated_list}"
 
           git add -- Casks
           if [ "${DRY_RUN}" = "true" ]; then
@@ -153,6 +171,9 @@ jobs:
           fi
 
           if git diff --cached --quiet; then
+            if [ "${failed}" = "1" ]; then
+              exit 1
+            fi
             exit 0
           fi
 
