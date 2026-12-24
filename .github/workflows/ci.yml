@@ -173,6 +173,14 @@ jobs:
               fi
             fi
             echo '::endgroup::'
+
+            # Casks that install the same artifact (e.g. a stable and a canary
+            # variant) cannot coexist, so remove each one after verifying it.
+            if [[ "$file" == Casks/* ]]; then
+              brew uninstall --cask "$full" >/dev/null 2>&1 || true
+            else
+              brew uninstall "$full" >/dev/null 2>&1 || true
+            fi
           done < "$changes"
 
           exit "$failed"
