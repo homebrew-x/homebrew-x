@@ -9,7 +9,7 @@ on:
   workflow_dispatch: ~
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: bump-casks-${{ github.ref }}
@@ -22,7 +22,6 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-latest
     env:
-      GH_TOKEN: ${{ secrets.GH_TOKEN }}
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -44,7 +43,9 @@ jobs:
 
           tap_path="$(brew --repository "${{ github.repository }}")"
           if [ "${GITHUB_REF_NAME}" != "${{ github.event.repository.default_branch }}" ]; then
-            git -C "${tap_path}" fetch --depth=1 origin "${GITHUB_REF}"
+            # Pin the run's commit: the branch or pull request merge ref may have
+            # moved on since the run was created.
+            git -C "${tap_path}" fetch --depth=1 origin "${GITHUB_SHA}"
             git -C "${tap_path}" checkout --detach FETCH_HEAD
           fi
 
@@ -98,6 +99,10 @@ jobs:
       - name: Bump and commit out-of-date casks
         if: steps.livecheck.outputs.has_updates == 'true'
         working-directory: ${{ steps.tap.outputs.path }}
+        env:
+          # Only the default branch publishes, so verification runs (a pull
+          # request or a dispatch from another branch) never see this token.
+          GH_TOKEN: ${{ github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && secrets.GH_TOKEN || '' }}
         run: |
           # shellcheck shell=bash
           set -euo pipefail
@@ -107,15 +112,7 @@ jobs:
           jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json" |
             while IFS=$'\t' read -r cask latest; do
               [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
-              # A cask with a platform-scoped `version` stanza for more than one
-              # platform can only be bumped per platform. `brew livecheck` runs on
-              # the macOS runner, so bump the macOS version and leave the other
-              # platform's stanza alone.
-              version_args=(--version="$latest")
-              if [ "$(grep -cE "^[[:space:]]*version ['\"]" "Casks/${cask}.rb")" -gt 1 ]; then
-                version_args=(--version-arm="$latest" --version-intel="$latest")
-              fi
-              if brew bump-cask-pr --write-only --no-audit --no-style "${version_args[@]}" "$tap_name/$cask"; then
+              if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "$tap_name/$cask"; then
                 echo "Bumped ${cask} to ${latest}"
               else
                 echo "::warning::Failed to bump ${cask}"
