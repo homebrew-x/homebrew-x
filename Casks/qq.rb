@@ -97,10 +97,14 @@ cask 'qq' do
   arch arm: 'arm64', intel: 'x86_64'
 
   version '7.0.6_261216_01,9.9.38,0c113845,3.2.36,261216,01,9.9.38,1f13231a'
-  sha256 arm:          '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
-         intel:        '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
-         arm64_linux:  '79a8ba0caea226d2cc44249551e8092c3ecde0dd8b1ce22d898c7d618d5089b4',
-         x86_64_linux: 'c7867a1c505f3e7f4466d5551c96825238972ab6c7fe6e75e7555df72f44626c'
+  sha256 arm:
+           '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
+         intel:
+           '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
+         arm64_linux:
+           '79a8ba0caea226d2cc44249551e8092c3ecde0dd8b1ce22d898c7d618d5089b4',
+         x86_64_linux:
+           'c7867a1c505f3e7f4466d5551c96825238972ab6c7fe6e75e7555df72f44626c'
 
   on_macos do
     url "https://qqdl.gtimg.cn/qqfile/QQNTV2/#{version.csv.second}/release/#{version.csv.third}/QQ_#{version.csv.first}.dmg",
@@ -142,15 +146,32 @@ cask 'qq' do
   livecheck do
     url 'https://im.qq.com/proxy/domain/cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json'
     strategy :json do |json|
-      macos = json.dig('macOS', 'downloadUrl').to_s.match(
-        %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ[._-]v?(\d+(?:[._]\d+)+)\.dmg}i,
-      )
-      linux = json.dig('Linux', 'x64DownloadUrl', 'appimage').to_s.match(
-        %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ_(\d+(?:\.\d+)+)_(\d+)_x86_64_(\d+)\.AppImage}i,
-      )
+      macos =
+        json
+          .dig('macOS', 'downloadUrl')
+          .to_s
+          .match(
+            %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ[._-]v?(\d+(?:[._]\d+)+)\.dmg}i,
+          )
+      linux =
+        json
+          .dig('Linux', 'x64DownloadUrl', 'appimage')
+          .to_s
+          .match(
+            %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ_(\d+(?:\.\d+)+)_(\d+)_x86_64_(\d+)\.AppImage}i,
+          )
       next if macos.nil? || linux.nil?
 
-      [macos[3], macos[1], macos[2], linux[3], linux[4], linux[5], linux[1], linux[2]].join(',')
+      [
+        macos[3],
+        macos[1],
+        macos[2],
+        linux[3],
+        linux[4],
+        linux[5],
+        linux[1],
+        linux[2],
+      ].join(',')
     end
   end
 
