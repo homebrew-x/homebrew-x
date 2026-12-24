@@ -87,31 +87,24 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
   end
 end
 
-# Both livechecks read `pcConfig.json` through the `im.qq.com` proxy because
-# the CDN URL serves a stale config on some networks, whose download URL does
-# not exist anymore.
+# `pcConfig.json` (read through the `im.qq.com` proxy, as the CDN URL serves a
+# stale config on some networks) versions the macOS DMG and the Linux AppImage
+# independently, so `version` holds both, in this order:
+#   macOS version, macOS channel, macOS build hash,
+#   Linux version, Linux date, Linux build, Linux channel, Linux build hash
 
 cask 'qq' do
   arch arm: 'arm64', intel: 'x86_64'
 
-  on_macos do
-    version '7.0.6_261216_01,9.9.38,0c113845'
-    sha256 '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138'
+  version '7.0.6_261216_01,9.9.38,0c113845,3.2.36,261216,01,9.9.38,1f13231a'
+  sha256 arm:          '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
+         intel:        '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
+         arm64_linux:  '79a8ba0caea226d2cc44249551e8092c3ecde0dd8b1ce22d898c7d618d5089b4',
+         x86_64_linux: 'c7867a1c505f3e7f4466d5551c96825238972ab6c7fe6e75e7555df72f44626c'
 
+  on_macos do
     url "https://qqdl.gtimg.cn/qqfile/QQNTV2/#{version.csv.second}/release/#{version.csv.third}/QQ_#{version.csv.first}.dmg",
         using: QQUrlSignDownloadStrategy
-    livecheck do
-      url 'https://im.qq.com/proxy/domain/cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json'
-      regex(
-        %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ[._-]v?(\d+(?:[._]\d+)+)\.dmg}i,
-      )
-      strategy :json do |json, regex|
-        match = json.dig('macOS', 'downloadUrl')&.match(regex)
-        next if match.blank?
-
-        "#{match[3]},#{match[1]},#{match[2]}"
-      end
-    end
 
     auto_updates true
 
@@ -137,31 +130,28 @@ cask 'qq' do
   end
 
   on_linux do
-    version '3.2.36,261216,01,9.9.38,1f13231a'
-    sha256 arm64_linux:
-             '79a8ba0caea226d2cc44249551e8092c3ecde0dd8b1ce22d898c7d618d5089b4',
-           x86_64_linux:
-             'c7867a1c505f3e7f4466d5551c96825238972ab6c7fe6e75e7555df72f44626c'
-
-    url "https://qqdl.gtimg.cn/qqfile/QQNTV2/#{version.csv.fourth}/release/#{version.csv.fifth}/QQ_#{version.csv.first}_#{version.csv.second}_#{arch}_#{version.csv.third}.AppImage",
+    url "https://qqdl.gtimg.cn/qqfile/QQNTV2/#{version.csv[6]}/release/#{version.csv[7]}/QQ_#{version.csv.fourth}_#{version.csv.fifth}_#{arch}_#{version.csv[5]}.AppImage",
         using: QQUrlSignDownloadStrategy
-    livecheck do
-      url 'https://im.qq.com/proxy/domain/cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json'
-      regex(
-        %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ_(\d+(?:\.\d+)+)_(\d+)_x86_64_(\d+)\.AppImage}i,
-      )
-      strategy :json do |json, regex|
-        match = json.dig('Linux', 'x64DownloadUrl', 'appimage')&.match(regex)
-        next if match.blank?
 
-        "#{match[3]},#{match[4]},#{match[5]},#{match[1]},#{match[2]}"
-      end
-    end
-
-    app_image "QQ_#{version.csv.first}_#{version.csv.second}_#{arch}_#{version.csv.third}.AppImage",
+    app_image "QQ_#{version.csv.fourth}_#{version.csv.fifth}_#{arch}_#{version.csv[5]}.AppImage",
               target: 'QQ.AppImage'
 
     zap trash: %w[~/.cache/QQ ~/.config/QQ]
+  end
+
+  livecheck do
+    url 'https://im.qq.com/proxy/domain/cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json'
+    strategy :json do |json|
+      macos = json.dig('macOS', 'downloadUrl').to_s.match(
+        %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ[._-]v?(\d+(?:[._]\d+)+)\.dmg}i,
+      )
+      linux = json.dig('Linux', 'x64DownloadUrl', 'appimage').to_s.match(
+        %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ_(\d+(?:\.\d+)+)_(\d+)_x86_64_(\d+)\.AppImage}i,
+      )
+      next if macos.nil? || linux.nil?
+
+      [macos[3], macos[1], macos[2], linux[3], linux[4], linux[5], linux[1], linux[2]].join(',')
+    end
   end
 
   name 'QQ'
