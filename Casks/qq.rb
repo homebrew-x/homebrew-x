@@ -18,11 +18,12 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
 
     signed_url = _signed_url(url, timeout: timeout)
 
-    signed_uri = begin
-      URI(signed_url)
-    rescue URI::Error
-      nil
-    end
+    signed_uri =
+      begin
+        URI(signed_url)
+      rescue URI::Error
+        nil
+      end
     unless signed_uri.is_a?(URI::HTTPS)
       details = "unusable signed URL: #{signed_url[0, 200]}"
       raise CurlDownloadStrategyError.new(url, details)
