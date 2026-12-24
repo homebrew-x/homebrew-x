@@ -67,6 +67,12 @@ jobs:
           fi
           echo "::endgroup::"
 
+          error_count="$(jq '[.[] | select(.status == "error")] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
+          if [ "${DRY_RUN}" = "true" ] && { [ "${livecheck_status}" -ne 0 ] || [ "${error_count}" -gt 0 ]; }; then
+            echo "::error::brew livecheck did not complete for every cask"
+            exit 1
+          fi
+
           outdated_count="$(jq '[.[] | select(.version.outdated)] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
           has_updates=false
           if [ "$outdated_count" -gt 0 ]; then
@@ -109,26 +115,31 @@ jobs:
 
           tap_name="${GITHUB_REPOSITORY%%/*}/${GITHUB_REPOSITORY#*/homebrew-}"
 
-          jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json" |
-            while IFS=$'\t' read -r cask latest; do
-              [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
-              if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "$tap_name/$cask"; then
-                echo "Bumped ${cask} to ${latest}"
-              else
-                echo "::warning::Failed to bump ${cask}"
-              fi
-            done
+          failed=0
+          while IFS=$'\t' read -r cask latest; do
+            [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
+            if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "$tap_name/$cask"; then
+              echo "Bumped ${cask} to ${latest}"
+            else
+              echo "::warning::Failed to bump ${cask}"
+              failed=1
+            fi
+          done < <(jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json")
 
           git add -- Casks
+          if [ "${DRY_RUN}" = "true" ]; then
+            if ! git diff --cached --quiet; then
+              git --no-pager diff --cached
+            fi
+            echo "Dry run: not committing or pushing."
+            exit "${failed}"
+          fi
+
           if git diff --cached --quiet; then
             exit 0
           fi
 
           git --no-pager diff --cached --stat
-          if [ "${DRY_RUN}" = "true" ]; then
-            echo "Dry run: not committing or pushing."
-            exit 0
-          fi
 
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
