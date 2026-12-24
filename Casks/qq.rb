@@ -151,14 +151,17 @@ cask 'qq' do
           .match(
             %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ[._-]v?(\d+(?:[._]\d+)+)\.dmg}i,
           )
-      linux =
-        json
-          .dig('Linux', 'x64DownloadUrl', 'appimage')
-          .to_s
-          .match(
-            %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ_(\d+(?:\.\d+)+)_(\d+)_x86_64_(\d+)\.AppImage}i,
-          )
-      next if macos.nil? || linux.nil?
+      linux_regex =
+        %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ_(\d+(?:\.\d+)+)_(\d+)_(?:arm64|x86_64)_(\d+)\.AppImage}i
+      linux_x64 =
+        json.dig('Linux', 'x64DownloadUrl', 'appimage').to_s.match(linux_regex)
+      linux_arm =
+        json.dig('Linux', 'armDownloadUrl', 'appimage').to_s.match(linux_regex)
+      next if macos.nil? || linux_x64.nil? || linux_arm.nil?
+      # `version` carries one set of Linux fields for both architectures.
+      next if linux_x64.captures != linux_arm.captures
+
+      linux = linux_x64
 
       [
         macos[3],
