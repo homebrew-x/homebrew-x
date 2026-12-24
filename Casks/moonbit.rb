@@ -5,13 +5,13 @@ require 'zlib'
 cask 'moonbit' do
   os macos: 'darwin', linux: 'linux'
 
-  version '1.0.0-rc2+ca74ebe6d,34512ac4ba2847b4c372424dd068baf82a862a7c103bedac259f5b977cff8b64'
+  version '1.0.0-rc3+59b6157b9,29b5deb23d0deee17dfac59f71a68e74df41d5c6fc3a94a8029a50404c88c5e8'
   sha256 arm:
-           '2f7c2a55efc04d699ac09421437615aced85bdd404561689cb7f465d597ce0b5',
+           'a9cd546ac6b2580eb84a897d47e4796089521678b9ff52c2a1f753619238bcda',
          arm64_linux:
-           'ab5b837a6e6fdd2fdea86d096447070e397c5e1c962c9a132d54f57cfebe9883',
+           '239f401389abe4130bae7c5c9f354e2282ec5de938823ffaecc6bd3d9bec4dfc',
          x86_64_linux:
-           'bfc70b6806cc3f4bee8a15ef5ead4b74f152982801168cee663de4cc77d2d4ca'
+           '578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74'
 
   on_macos do
     arch arm: 'aarch64'
