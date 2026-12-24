@@ -1,5 +1,6 @@
 require 'download_strategy'
 require 'json'
+require 'uri'
 
 # Tencent serves QQ's downloads from a CDN bucket that rejects unsigned
 # requests. The download page asks this tRPC endpoint for a `sign` and `t`
@@ -17,11 +18,19 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
 
     signed_url = _signed_url(url, timeout: timeout)
 
+    begin
+      URI(signed_url)
+    rescue URI::Error
+      details = "unusable signed URL: #{signed_url[0, 200]}"
+      raise CurlDownloadStrategyError.new(url, details)
+    end
+
     remaining = deadline - Time.now if deadline
     if remaining&.negative?
       raise Timeout::Error, "Signing #{url} used up the download timeout"
     end
 
+    ensure_no_insecure_redirect!(url:, resolved_url: signed_url)
     curl_download signed_url,
                   to: temporary_path,
                   try_partial: @try_partial,
@@ -35,7 +44,7 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
     # certificate and retry settings Homebrew applies to downloads, including an
     # `all_proxy` SOCKS proxy that `Net::HTTP` ignores.
     sign_args = [
-      '--fail',
+      *curl_fail_with_body_args,
       '--silent',
       '--show-error',
       '--get',
@@ -46,16 +55,22 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
     ]
     result = curl_output(*sign_args, SIGN_URL, timeout: timeout)
 
+    body = result.stdout.to_s[0, 200]
+
     unless result.success?
-      details = "signing request failed: #{result.stderr.to_s[0, 200]}"
+      stderr = result.stderr.to_s[0, 200]
+      details = "signing request failed: #{stderr}"
+      details += " (#{body})" unless body.empty?
       raise CurlDownloadStrategyError.new(url, details)
     end
 
     signed_url = _parse_signed_url(result.stdout)
     return signed_url if signed_url
 
-    details = "unexpected signing response: #{result.stdout.to_s[0, 200]}"
-    raise CurlDownloadStrategyError.new(url, details)
+    raise CurlDownloadStrategyError.new(
+            url,
+            "unexpected signing response: #{body}",
+          )
   end
 
   private def _parse_signed_url(body)
