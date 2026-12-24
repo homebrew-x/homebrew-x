@@ -18,13 +18,15 @@ concurrency:
 jobs:
   bump:
     if: >-
-      github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'pull_request' ||
+      github.ref_name == github.event.repository.default_branch
     runs-on: macos-latest
     env:
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      # Pull requests verify the workflow without committing or pushing.
+      DRY_RUN: ${{ github.event_name == 'pull_request' }}
     steps:
       # `actions/setup-node` can only resolve its yarn cache from a lockfile in
       # the workspace, so check out the repository even though the bump runs
@@ -39,18 +41,8 @@ jobs:
           brew trust --tap "${{ github.repository }}"
           echo "path=$(brew --repository "${{ github.repository }}")" >> "$GITHUB_OUTPUT"
 
-          # Compare the fully qualified ref in shell, where the comparison is
-          # case-sensitive: only the exact default branch publishes.
-          dry_run=true
-          if [ "${GITHUB_REF}" = "refs/heads/${{ github.event.repository.default_branch }}" ]; then
-            dry_run=false
-          fi
-          echo "dry_run=${dry_run}" >> "$GITHUB_OUTPUT"
-
       - name: Check for out-of-date casks
         id: livecheck
-        env:
-          DRY_RUN: ${{ steps.tap.outputs.dry_run }}
         run: |
           set -euo pipefail
 
@@ -104,10 +96,8 @@ jobs:
         if: steps.livecheck.outputs.has_updates == 'true'
         working-directory: ${{ steps.tap.outputs.path }}
         env:
-          DRY_RUN: ${{ steps.tap.outputs.dry_run }}
-          # Only the default branch publishes, so verification runs never see
-          # this token.
-          GH_TOKEN: ${{ steps.tap.outputs.dry_run != 'true' && secrets.GH_TOKEN || '' }}
+          # Pull requests only verify, so they never see this token.
+          GH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.GH_TOKEN || '' }}
         run: |
           # shellcheck shell=bash
           set -euo pipefail
