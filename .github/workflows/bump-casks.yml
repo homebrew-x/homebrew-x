@@ -25,9 +25,6 @@ jobs:
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
-      # A pull request, or a dispatch from another branch (the "Use workflow
-      # from" selector), verifies the workflow without committing or pushing.
-      DRY_RUN: ${{ github.event_name == 'pull_request' || github.ref_name != github.event.repository.default_branch }}
     steps:
       # `actions/setup-node` can only resolve its yarn cache from a lockfile in
       # the workspace, so check out the repository even though the bump runs
@@ -42,7 +39,17 @@ jobs:
           brew trust --tap "${{ github.repository }}"
 
           tap_path="$(brew --repository "${{ github.repository }}")"
-          if [ "${GITHUB_REF_NAME}" != "${{ github.event.repository.default_branch }}" ]; then
+
+          # One exact, case-sensitive check decides both which revision is
+          # checked and whether the run may publish: a pull request, or a
+          # dispatch from any branch other than the default one (including a
+          # branch name that differs only by case), only verifies the workflow.
+          dry_run=true
+          if [ "${GITHUB_REF_NAME}" = "${{ github.event.repository.default_branch }}" ]; then
+            dry_run=false
+          fi
+
+          if [ "${dry_run}" = "true" ]; then
             # Pin the run's commit: the branch or pull request merge ref may have
             # moved on since the run was created.
             git -C "${tap_path}" fetch --depth=1 origin "${GITHUB_SHA}"
@@ -50,6 +57,8 @@ jobs:
           fi
 
           echo "path=${tap_path}" >> "$GITHUB_OUTPUT"
+          echo "dry_run=${dry_run}" >> "$GITHUB_OUTPUT"
+          echo "DRY_RUN=${dry_run}" >> "$GITHUB_ENV"
 
       - name: Check for out-of-date casks
         id: livecheck
@@ -68,9 +77,12 @@ jobs:
           echo "::endgroup::"
 
           error_count="$(jq '[.[] | select(.status == "error")] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
-          if [ "${DRY_RUN}" = "true" ] && { [ "${livecheck_status}" -ne 0 ] || [ "${error_count}" -gt 0 ]; }; then
-            echo "::error::brew livecheck did not complete for every cask"
-            exit 1
+          livecheck_errors=false
+          if [ "${livecheck_status}" -ne 0 ] || [ "${error_count}" -gt 0 ]; then
+            livecheck_errors=true
+            if [ "${DRY_RUN}" = "true" ]; then
+              echo "::error::brew livecheck did not complete for every cask"
+            fi
           fi
 
           outdated_count="$(jq '[.[] | select(.version.outdated)] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
@@ -79,6 +91,7 @@ jobs:
             has_updates=true
           fi
           echo "has_updates=${has_updates}" >> "$GITHUB_OUTPUT"
+          echo "livecheck_errors=${livecheck_errors}" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js LTS
         if: steps.livecheck.outputs.has_updates == 'true'
@@ -103,12 +116,13 @@ jobs:
         run: gem install syntax_tree
 
       - name: Bump and commit out-of-date casks
-        if: steps.livecheck.outputs.has_updates == 'true'
+        if: steps.livecheck.outputs.has_updates == 'true' || steps.livecheck.outputs.livecheck_errors == 'true'
         working-directory: ${{ steps.tap.outputs.path }}
         env:
-          # Only the default branch publishes, so verification runs (a pull
-          # request or a dispatch from another branch) never see this token.
-          GH_TOKEN: ${{ github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch && secrets.GH_TOKEN || '' }}
+          # Only the default branch publishes, so verification runs never see
+          # this token; `dry_run` comes from the same check that picked the ref.
+          GH_TOKEN: ${{ steps.tap.outputs.dry_run != 'true' && secrets.GH_TOKEN || '' }}
+          LIVECHECK_ERRORS: ${{ steps.livecheck.outputs.livecheck_errors }}
         run: |
           # shellcheck shell=bash
           set -euo pipefail
@@ -132,7 +146,10 @@ jobs:
               git --no-pager diff --cached
             fi
             echo "Dry run: not committing or pushing."
-            exit "${failed}"
+            if [ "${failed}" = "1" ] || [ "${LIVECHECK_ERRORS}" = "true" ]; then
+              exit 1
+            fi
+            exit 0
           fi
 
           if git diff --cached --quiet; then
