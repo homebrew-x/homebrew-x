@@ -43,14 +43,17 @@ jobs:
 
       - name: Tap repository
         id: tap
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           brew tap ${{ github.repository }}
           brew trust --tap "${{ github.repository }}"
 
           tap_path="$(brew --repository "${{ github.repository }}")"
-          ref="${{ inputs.ref }}"
+          ref="${INPUT_REF}"
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
-            ref="refs/pull/${{ github.event.pull_request.number }}/head"
+            ref="refs/pull/${PR_NUMBER}/head"
           fi
           if [ -n "${ref}" ]; then
             git -C "${tap_path}" fetch --depth=1 origin "${ref}"
