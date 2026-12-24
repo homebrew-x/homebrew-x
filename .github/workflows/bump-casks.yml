@@ -39,7 +39,14 @@ jobs:
         run: |
           brew tap ${{ github.repository }}
           brew trust --tap "${{ github.repository }}"
-          echo "path=$(brew --repository "${{ github.repository }}")" >> "$GITHUB_OUTPUT"
+
+          tap_path="$(brew --repository "${{ github.repository }}")"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            # Verify the pull request's casks, not the default branch's.
+            git -C "${tap_path}" fetch --depth=1 origin "${GITHUB_SHA}"
+            git -C "${tap_path}" checkout --detach FETCH_HEAD
+          fi
+          echo "path=${tap_path}" >> "$GITHUB_OUTPUT"
 
       - name: Check for out-of-date casks
         id: livecheck
