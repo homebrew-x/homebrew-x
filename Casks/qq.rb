@@ -35,7 +35,9 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
     end
 
     ensure_no_insecure_redirect!(url:, resolved_url: signed_url)
-    curl_download signed_url,
+    # curl does not retry a connection reset without `--retry-all-errors`.
+    curl_download '--retry-all-errors',
+                  signed_url,
                   to: temporary_path,
                   try_partial: @try_partial,
                   timeout: remaining
