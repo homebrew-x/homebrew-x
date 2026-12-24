@@ -91,8 +91,7 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
   end
 end
 
-# `pcConfig.json` (read through the `im.qq.com` proxy, as the CDN URL serves a
-# stale config on some networks) versions the macOS DMG and the Linux AppImage
+# `pcConfig.json` on the QQ CDN versions the macOS DMG and the Linux AppImage
 # independently, so `version` holds both, in this order:
 #   macOS version, macOS channel, macOS build hash,
 #   Linux version, Linux date, Linux build, Linux channel, Linux build hash
@@ -148,7 +147,7 @@ cask 'qq' do
   end
 
   livecheck do
-    url 'https://im.qq.com/proxy/domain/cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json'
+    url 'https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json'
     strategy :json do |json|
       macos =
         json
