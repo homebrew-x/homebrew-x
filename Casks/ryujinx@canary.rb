@@ -1,8 +1,8 @@
 cask 'ryujinx@canary' do
-  version '1.3.358'
-  sha256 '932521d52a7d54a9f4f9c2d870e42cdf82d33b5a10dc2b249279726911ee3c89'
+  version '1.4.18'
+  sha256 'c2b010d6f681ec24f58bdca9434c8401751ca2f81b01e3f3165ebfd157de282f'
 
-  url "https://git.ryujinx.app/Ryubing/Canary/releases/download/#{version}/ryujinx-canary-#{version}-macos_universal.app.tar.gz"
+  url "https://git.ryujinx.app/Ryubing/Canary/releases/download/#{version}/ryujinx-canary-#{version}-macos_arm64.app.tar.gz"
   name 'Ryujinx Canary'
   desc 'Experimental Nintendo Switch Emulator (Canary)'
   homepage 'https://ryujinx.app/'
@@ -10,10 +10,11 @@ cask 'ryujinx@canary' do
   livecheck do
     url 'https://git.ryujinx.app/Ryubing/Canary/releases'
     regex(
-      %r{href=.*?/download/v?(\d+(?:\.\d+)+)/ryujinx-canary[._-]v?\1[._-]macos[._-]universal\.app\.tar\.gz}i,
+      %r{href=.*?/download/v?(\d+(?:\.\d+)+)/ryujinx-canary[._-]v?\1[._-]macos[._-]arm64\.app\.tar\.gz}i,
     )
   end
 
+  depends_on arch: :arm64
   depends_on :macos
 
   app 'Ryujinx.app'
