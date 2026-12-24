@@ -3,24 +3,37 @@ name: Bump casks
 on:
   schedule:
     - cron: '0 */6 * * *'
-  workflow_dispatch: ~
+  pull_request:
+    paths:
+      - '.github/workflows/bump-casks.yml'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or ref of this repository to bump instead of the default branch
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 concurrency:
-  group: bump-casks
+  group: bump-casks-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   bump:
-    if: github.ref_name == github.event.repository.default_branch
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-latest
     env:
       GH_TOKEN: ${{ secrets.GH_TOKEN }}
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      # A pull request, or a dispatch of something other than the default branch,
+      # verifies the workflow without committing or pushing.
+      DRY_RUN: ${{ github.event_name == 'pull_request' || github.ref_name != github.event.repository.default_branch || inputs.ref != '' }}
     steps:
       # `actions/setup-node` can only resolve its yarn cache from a lockfile in
       # the workspace, so check out the repository even though the bump runs
@@ -33,7 +46,18 @@ jobs:
         run: |
           brew tap ${{ github.repository }}
           brew trust --tap "${{ github.repository }}"
-          echo "path=$(brew --repository "${{ github.repository }}")" >> "$GITHUB_OUTPUT"
+
+          tap_path="$(brew --repository "${{ github.repository }}")"
+          ref="${{ inputs.ref }}"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            ref="refs/pull/${{ github.event.pull_request.number }}/head"
+          fi
+          if [ -n "${ref}" ]; then
+            git -C "${tap_path}" fetch --depth=1 origin "${ref}"
+            git -C "${tap_path}" checkout --detach FETCH_HEAD
+          fi
+
+          echo "path=${tap_path}" >> "$GITHUB_OUTPUT"
 
       - name: Check for out-of-date casks
         id: livecheck
@@ -108,10 +132,18 @@ jobs:
             done
 
           git add -- Casks
-          if ! git diff --cached --quiet; then
-            git -c user.name="github-actions[bot]" \
-                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-                commit -m "chore(deps): update casks"
-            gh auth setup-git
-            git push origin HEAD
+          if git diff --cached --quiet; then
+            exit 0
           fi
+
+          git --no-pager diff --cached --stat
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "Dry run: not committing or pushing."
+            exit 0
+          fi
+
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "chore(deps): update casks"
+          gh auth setup-git
+          git push origin HEAD
