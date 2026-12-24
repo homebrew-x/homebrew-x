@@ -8,10 +8,10 @@ cask 'ryujinx@canary' do
   homepage 'https://ryujinx.app/'
 
   livecheck do
-    url 'https://git.ryujinx.app/Ryubing/Canary/releases'
-    regex(
-      %r{href=.*?/download/v?(\d+(?:\.\d+)+)/ryujinx-canary[._-]v?\1[._-]macos[._-]arm64\.app\.tar\.gz}i,
-    )
+    url 'https://git.ryujinx.app/api/v1/repos/Ryubing/Canary/releases?limit=1'
+    strategy :json do |json|
+      json.first&.dig('tag_name')
+    end
   end
 
   depends_on arch: :arm64

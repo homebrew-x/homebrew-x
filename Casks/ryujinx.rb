@@ -8,10 +8,10 @@ cask 'ryujinx' do
   homepage 'https://ryujinx.app'
 
   livecheck do
-    url 'https://git.ryujinx.app/projects/Ryubing/releases'
-    regex(
-      %r{href=.*?/download/v?(\d+(?:\.\d+)+)/ryujinx[._-]v?\1[._-]macos[._-]universal\.app\.tar\.gz}i,
-    )
+    url 'https://git.ryujinx.app/api/v1/repos/projects/Ryubing/releases?limit=1'
+    strategy :json do |json|
+      json.first&.dig('tag_name')
+    end
   end
 
   app 'Ryujinx.app'
