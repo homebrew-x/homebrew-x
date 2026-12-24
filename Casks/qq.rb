@@ -142,7 +142,8 @@ cask 'qq' do
   end
 
   livecheck do
-    url 'https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json'
+    # The CDN URL serves a stale config on some networks.
+    url 'https://im.qq.com/proxy/domain/cdn-go.cn/qq-web/im.qq.com_new/latest/rainbow/pcConfig.json'
     strategy :json do |json|
       macos =
         json
