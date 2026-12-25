@@ -3,24 +3,30 @@ name: Bump casks
 on:
   schedule:
     - cron: '0 */6 * * *'
+  pull_request:
+    paths:
+      - '.github/workflows/bump-casks.yml'
   workflow_dispatch: ~
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: bump-casks
+  group: bump-casks-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   bump:
-    if: github.ref_name == github.event.repository.default_branch
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.ref_name == github.event.repository.default_branch
     runs-on: macos-latest
     env:
-      GH_TOKEN: ${{ secrets.GH_TOKEN }}
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       HOMEBREW_NO_ANALYTICS: '1'
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      # Pull requests verify the workflow without committing or pushing.
+      DRY_RUN: ${{ github.event_name == 'pull_request' }}
     steps:
       # `actions/setup-node` can only resolve its yarn cache from a lockfile in
       # the workspace, so check out the repository even though the bump runs
@@ -33,7 +39,14 @@ jobs:
         run: |
           brew tap ${{ github.repository }}
           brew trust --tap "${{ github.repository }}"
-          echo "path=$(brew --repository "${{ github.repository }}")" >> "$GITHUB_OUTPUT"
+
+          tap_path="$(brew --repository "${{ github.repository }}")"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            # Verify the pull request's casks, not the default branch's.
+            git -C "${tap_path}" fetch --depth=1 origin "${GITHUB_SHA}"
+            git -C "${tap_path}" checkout --detach FETCH_HEAD
+          fi
+          echo "path=${tap_path}" >> "$GITHUB_OUTPUT"
 
       - name: Check for out-of-date casks
         id: livecheck
@@ -50,6 +63,12 @@ jobs:
             echo "::warning::brew livecheck reported errors (exit ${livecheck_status}); some casks may not have been checked"
           fi
           echo "::endgroup::"
+
+          error_count="$(jq '[.[] | select(.status == "error")] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
+          if [ "${DRY_RUN}" = "true" ] && { [ "$livecheck_status" -ne 0 ] || [ "$error_count" -gt 0 ]; }; then
+            echo "::error::brew livecheck did not complete for every cask"
+            exit 1
+          fi
 
           outdated_count="$(jq '[.[] | select(.version.outdated)] | length' "$RUNNER_TEMP/livecheck.json" 2>/dev/null || echo 0)"
           has_updates=false
@@ -83,27 +102,38 @@ jobs:
       - name: Bump and commit out-of-date casks
         if: steps.livecheck.outputs.has_updates == 'true'
         working-directory: ${{ steps.tap.outputs.path }}
+        env:
+          # Pull requests only verify, so they never see this token.
+          GH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.GH_TOKEN || '' }}
         run: |
           # shellcheck shell=bash
           set -euo pipefail
 
           tap_name="${GITHUB_REPOSITORY%%/*}/${GITHUB_REPOSITORY#*/homebrew-}"
 
-          jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json" |
-            while IFS=$'\t' read -r cask latest; do
-              [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
-              if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "$tap_name/$cask"; then
-                echo "Bumped ${cask} to ${latest}"
-              else
-                echo "::warning::Failed to bump ${cask}"
-              fi
-            done
+          outdated="$(jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json")"
+
+          failed=0
+          while IFS=$'\t' read -r cask latest; do
+            [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
+            if brew bump-cask-pr --write-only --no-audit --no-style --version="$latest" "$tap_name/$cask"; then
+              echo "Bumped ${cask} to ${latest}"
+            else
+              echo "::warning::Failed to bump ${cask}"
+              failed=1
+            fi
+          done <<< "${outdated}"
 
           git add -- Casks
-          if ! git diff --cached --quiet; then
+          if [ "${DRY_RUN}" = "true" ]; then
+            git --no-pager diff --cached
+            echo "Dry run: not committing or pushing."
+          elif ! git diff --cached --quiet; then
             git -c user.name="github-actions[bot]" \
                 -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
                 commit -m "chore(deps): update casks"
             gh auth setup-git
             git push origin HEAD
           fi
+
+          [ "${failed}" = 0 ] || exit 1
