@@ -8,8 +8,7 @@ require 'uri'
 # has to be fetched right before downloading rather than being part of the cask
 # `url`.
 class QQUrlSignDownloadStrategy < CurlDownloadStrategy
-  SIGN_URL =
-    'https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign'
+  SIGN_URL = 'https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign'
 
   OIDB_HEADER = { uint32_command: '0x9b8e', uint32_service_type: 1 }.to_json
 
@@ -30,9 +29,7 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
     end
 
     remaining = deadline - Time.now if deadline
-    if remaining&.negative?
-      raise Timeout::Error, "Signing #{url} used up the download timeout"
-    end
+    raise Timeout::Error, "Signing #{url} used up the download timeout" if remaining&.negative?
 
     ensure_no_insecure_redirect!(url:, resolved_url: signed_url)
     # curl does not retry a connection reset without `--retry-all-errors`.
@@ -73,10 +70,7 @@ class QQUrlSignDownloadStrategy < CurlDownloadStrategy
     signed_url = _parse_signed_url(result.stdout)
     return signed_url if signed_url
 
-    raise CurlDownloadStrategyError.new(
-            url,
-            "unexpected signing response: #{body}",
-          )
+    raise CurlDownloadStrategyError.new(url, "unexpected signing response: #{body}")
   end
 
   private def _parse_signed_url(body)
@@ -97,14 +91,10 @@ cask 'qq' do
   arch arm: 'arm64', intel: 'x86_64'
 
   version '7.0.6_261216_01,9.9.38,0c113845,3.2.36,261216,01,9.9.38,1f13231a'
-  sha256 arm:
-           '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
-         intel:
-           '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
-         arm64_linux:
-           '79a8ba0caea226d2cc44249551e8092c3ecde0dd8b1ce22d898c7d618d5089b4',
-         x86_64_linux:
-           'c7867a1c505f3e7f4466d5551c96825238972ab6c7fe6e75e7555df72f44626c'
+  sha256 arm: '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
+         intel: '1096150b09fcbfb8866ac41fd918fb40f8023eb201d898287612fd78ca30a138',
+         arm64_linux: '79a8ba0caea226d2cc44249551e8092c3ecde0dd8b1ce22d898c7d618d5089b4',
+         x86_64_linux: 'c7867a1c505f3e7f4466d5551c96825238972ab6c7fe6e75e7555df72f44626c'
 
   on_macos do
     url "https://qqdl.gtimg.cn/qqfile/QQNTV2/#{version.csv.second}/release/#{version.csv.third}/QQ_#{version.csv.first}.dmg",
@@ -151,31 +141,18 @@ cask 'qq' do
         json
           .dig('macOS', 'downloadUrl')
           .to_s
-          .match(
-            %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ[._-]v?(\d+(?:[._]\d+)+)\.dmg}i,
-          )
+          .match(%r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ[._-]v?(\d+(?:[._]\d+)+)\.dmg}i)
       linux_regex =
         %r{QQNTV2/(\d+(?:\.\d+)+)/release/(\h+)/QQ_(\d+(?:\.\d+)+)_(\d+)_(?:arm64|x86_64)_(\d+)\.AppImage}i
-      linux_x64 =
-        json.dig('Linux', 'x64DownloadUrl', 'appimage').to_s.match(linux_regex)
-      linux_arm =
-        json.dig('Linux', 'armDownloadUrl', 'appimage').to_s.match(linux_regex)
+      linux_x64 = json.dig('Linux', 'x64DownloadUrl', 'appimage').to_s.match(linux_regex)
+      linux_arm = json.dig('Linux', 'armDownloadUrl', 'appimage').to_s.match(linux_regex)
       next if macos.nil? || linux_x64.nil? || linux_arm.nil?
       # `version` carries one set of Linux fields for both architectures.
       next if linux_x64.captures != linux_arm.captures
 
       linux = linux_x64
 
-      [
-        macos[3],
-        macos[1],
-        macos[2],
-        linux[3],
-        linux[4],
-        linux[5],
-        linux[1],
-        linux[2],
-      ].join(',')
+      [macos[3], macos[1], macos[2], linux[3], linux[4], linux[5], linux[1], linux[2]].join(',')
     end
   end
 
