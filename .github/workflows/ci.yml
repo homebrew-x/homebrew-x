@@ -2,24 +2,21 @@ name: CI
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - 'Casks/**'
       - 'Formula/**'
       - '.github/workflows/ci.yml'
   push:
     branches:
       - master
-    paths:
-      - 'Casks/**'
-      - 'Formula/**'
-      - '.github/workflows/ci.yml'
+    paths: *paths
   workflow_dispatch: ~
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,9 +52,7 @@ jobs:
           # shellcheck shell=bash
           set -euo pipefail
 
-          tap_owner="${GITHUB_REPOSITORY%%/*}"
-          tap_repo="${GITHUB_REPOSITORY#*/}"
-          tap="${tap_owner}/${tap_repo#homebrew-}"
+          tap="${GITHUB_REPOSITORY%%/*}/${GITHUB_REPOSITORY#*/homebrew-}"
 
           changes="$(mktemp)"
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
