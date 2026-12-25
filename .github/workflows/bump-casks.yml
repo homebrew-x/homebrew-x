@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bump-casks-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,12 +28,6 @@ jobs:
       # Pull requests verify the workflow without committing or pushing.
       DRY_RUN: ${{ github.event_name == 'pull_request' }}
     steps:
-      # `actions/setup-node` can only resolve its yarn cache from a lockfile in
-      # the workspace, so check out the repository even though the bump runs
-      # against the `brew tap` clone created below.
-      - name: Checkout Repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - name: Tap repository
         id: tap
         run: |
@@ -76,28 +70,6 @@ jobs:
             has_updates=true
           fi
           echo "has_updates=${has_updates}" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Node.js LTS
-        if: steps.livecheck.outputs.has_updates == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: lts/*
-          cache: yarn
-
-      - name: Setup Ruby
-        if: steps.livecheck.outputs.has_updates == 'true'
-        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with:
-          ruby-version: ruby
-
-      - name: Install dependencies
-        if: steps.livecheck.outputs.has_updates == 'true'
-        run: yarn --no-immutable
-        working-directory: ${{ steps.tap.outputs.path }}
-
-      - name: Install syntax_tree
-        if: steps.livecheck.outputs.has_updates == 'true'
-        run: gem install syntax_tree
 
       - name: Bump and commit out-of-date casks
         if: steps.livecheck.outputs.has_updates == 'true'
