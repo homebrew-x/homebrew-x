@@ -10,11 +10,9 @@ class AppCenterDownloadStrategy < CurlDownloadStrategy
     req = Net::HTTP::Get.new(uri)
 
     res =
-      Net::HTTP.start(
-        uri.host,
-        uri.port,
-        use_ssl: uri.scheme == 'https',
-      ) { |http| http.request(req) }
+      Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https') do |http|
+        http.request(req)
+      end
 
     return JSON.parse(res.body)
   end

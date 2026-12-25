@@ -6,26 +6,25 @@
   "author": "JounQin <admin@1stg.me>",
   "license": "MIT",
   "private": true,
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "yarn@4.19.0",
   "scripts": {
     "format": "prettier --write .",
-    "lint": "eslint . --cache --max-warnings 10",
     "prepare": "simple-git-hooks && yarn-berry-deduplicate || exit 0"
   },
   "devDependencies": {
-    "@1stg/common-config": "^16.0.0",
-    "@commitlint/cli": "^21.2.4",
-    "@typescript/native": "npm:typescript@^7.0.2",
-    "eslint": "^10.13.0",
+    "@1stg/commitlint-config": "^8.0.0",
+    "@1stg/prettier-config": "^7.1.0",
+    "@commitlint/cli": "^21.3.0",
+    "@prettier/plugin-ruby": "^4.0.4",
     "nano-staged": "^1.0.2",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.3",
     "simple-git-hooks": "^2.14.0",
-    "yarn-berry-deduplicate": "^7.1.0"
-  },
-  "resolutions": {
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
+    "yarn-berry-deduplicate": "^8.0.2"
   },
   "commitlint": {
     "extends": "@1stg"
+  },
+  "nano-staged": {
+    "*": "prettier --write --ignore-unknown"
   }
 }
