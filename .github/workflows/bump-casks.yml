@@ -88,7 +88,7 @@ jobs:
         if: steps.livecheck.outputs.has_updates == 'true'
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
         with:
-          ruby-version: '4'
+          ruby-version: ruby
 
       - name: Install dependencies
         if: steps.livecheck.outputs.has_updates == 'true'
