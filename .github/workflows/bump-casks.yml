@@ -111,6 +111,8 @@ jobs:
 
           tap_name="${GITHUB_REPOSITORY%%/*}/${GITHUB_REPOSITORY#*/homebrew-}"
 
+          outdated="$(jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json")"
+
           failed=0
           while IFS=$'\t' read -r cask latest; do
             [ -n "${cask:-}" ] && [ -n "${latest:-}" ] || continue
@@ -120,7 +122,7 @@ jobs:
               echo "::warning::Failed to bump ${cask}"
               failed=1
             fi
-          done < <(jq -r '.[] | select(.version.outdated) | [.cask, .version.latest] | @tsv' "$RUNNER_TEMP/livecheck.json")
+          done <<< "${outdated}"
 
           git add -- Casks
           if [ "${DRY_RUN}" = "true" ]; then
