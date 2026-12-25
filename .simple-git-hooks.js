@@ -1,1 +1,4 @@
-export { default } from '@1stg/simple-git-hooks'
+export default {
+  'pre-commit': 'yarn nano-staged',
+  'commit-msg': 'yarn commitlint -e',
+}
