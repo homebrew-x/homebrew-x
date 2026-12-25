@@ -92,7 +92,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.livecheck.outputs.has_updates == 'true'
-        run: yarn --no-immutable
+        run: yarn --immutable
         working-directory: ${{ steps.tap.outputs.path }}
 
       - name: Install syntax_tree
