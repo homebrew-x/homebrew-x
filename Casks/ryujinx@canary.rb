@@ -1,10 +1,10 @@
 cask 'ryujinx@canary' do
   arch arm: 'arm64', intel: 'x64'
 
-  version '1.4.18'
-  sha256 arm: 'c2b010d6f681ec24f58bdca9434c8401751ca2f81b01e3f3165ebfd157de282f',
-         arm64_linux: '646fa68a1d835bef49b6a90f49dc58adb5f29af58c5a2869e87322c32e18cffe',
-         x86_64_linux: '7074cd98c7d83ed0d654baa1eb503170b4b2a0302c2da3bca66445cadd0ea80b'
+  version '1.4.19'
+  sha256 arm: '7807f04f90c9fe3bdddb6f3ea5f88ebd42cf42baf58a1756c28ddfc853394598',
+         arm64_linux: 'e26826000dcc05275fa29e16432bb5942428cf0810046c376fe62d63e5aa409d',
+         x86_64_linux: '2b9f422fa4cf6c4ab49bf72ede21df82fb80fa45d98165d824295638c7ae6793'
 
   on_macos do
     depends_on arch: :arm64
