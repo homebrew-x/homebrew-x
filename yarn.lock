@@ -567,7 +567,7 @@ __metadata:
     nano-staged: "npm:^1.0.2"
     prettier: "npm:^3.10.3"
     simple-git-hooks: "npm:^2.14.0"
-    yarn-berry-deduplicate: "npm:^8.0.2"
+    yarn-berry-deduplicate: "npm:^9.0.0"
   languageName: unknown
   linkType: soft
 
@@ -694,14 +694,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"pm-dedup-core@npm:3.0.1":
-  version: 3.0.1
-  resolution: "pm-dedup-core@npm:3.0.1"
+"pm-dedup-core@npm:4.0.1":
+  version: 4.0.1
+  resolution: "pm-dedup-core@npm:4.0.1"
   dependencies:
     picomatch: "npm:4.0.7"
     semver: "npm:7.8.6"
     tslib: "npm:^2.9.1"
-  checksum: 10c0/7dd6f2a90cea4ee456612a07c7ff5188e404486853ebb2c26b5f7756959895ec18f77aa3731b579b7504ecb9473c0e95fea3d3fdd501aaf475f092c6ed423f3c
+  checksum: 10c0/67448656049213bfa9a179c0ee7ac119d56b6b82a3b74c4b2fc2d80fb34e3773138bde935243c826dcbf316d3283a7ff1b35da88f0bd8d6794ac1968d04c2054
   languageName: node
   linkType: hard
 
@@ -862,17 +862,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yarn-berry-deduplicate@npm:^8.0.2":
-  version: 8.0.2
-  resolution: "yarn-berry-deduplicate@npm:8.0.2"
+"yarn-berry-deduplicate@npm:^9.0.0":
+  version: 9.0.1
+  resolution: "yarn-berry-deduplicate@npm:9.0.1"
   dependencies:
     "@yarnpkg/parsers": "npm:3.1.0"
-    pm-dedup-core: "npm:3.0.1"
+    pm-dedup-core: "npm:4.0.1"
     semver: "npm:7.8.6"
     tslib: "npm:^2.9.1"
   bin:
     yarn-berry-deduplicate: dist/bin/yarn-berry-deduplicate.js
     yarn-berry-why-duplicate: dist/bin/yarn-berry-why-duplicate.js
-  checksum: 10c0/42cd7d098686b2f18621342a1208dca58e41250b1fae55eeec85ca56d760348e5739ff7d8514c6436bc631a3304a441bd544ebd2df49dd144f7009ab5cb46f17
+  checksum: 10c0/424e5394acd9a9c33669b7128258d0041f2d9e3a20102c27dc38b52765dc7481654e53a3b877189449d3876f9ba47b29a395c88685d5c8887f2f96cd876ae6c7
   languageName: node
   linkType: hard
